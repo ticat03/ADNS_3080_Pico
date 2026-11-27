@@ -28,7 +28,7 @@ void loop() {
   for(int n = 0; n < ADNS3080_PIXELS; n++) {
     for(int m = 0; m < ADNS3080_PIXELS; m++) {
       Serial.write(frame[n][m]);
-      image[n][m] = frame[n][m];
+      image[n][m] = (frame[n][m] & 0b00111111);
     }
   }
 
