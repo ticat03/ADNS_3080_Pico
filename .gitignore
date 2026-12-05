@@ -42,6 +42,8 @@
 [Bb]uild/
 [Bb]uild-*/
 cmake-build-*/
+.pio
+.vscode
 
 # CMake generated files
 CMakeFiles/
