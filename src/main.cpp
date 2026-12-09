@@ -8,6 +8,7 @@
 #define PIN_CS    17
 
 void rotate(uint8_t img[ADNS3080_PIXELS][ADNS3080_PIXELS], uint8_t result[ADNS3080_PIXELS][ADNS3080_PIXELS], double theta);
+void extract_pattern(uint8_t img[ADNS3080_PIXELS][ADNS3080_PIXELS], uint8_t pattern[5][5], double theta);
 
 ADNS3080 <PIN_RESET, PIN_CS> sensor;
 
@@ -29,7 +30,7 @@ void loop() {
   // Copy frame for theta estimation
   for (int n = 0; n < ADNS3080_PIXELS; n++) {
     for (int m = 0; m < ADNS3080_PIXELS; m++) {
-      image[n][m] = (frame[n][m] & 0b00111111);
+      image[n][m] = (frame[n][m] & 0b00111111) << 2;
     }
   }
 
@@ -44,6 +45,17 @@ void loop() {
       Serial.write(rotated_frame[n][m]);
     }
   }
+}
+
+void extract_pattern(uint8_t img[ADNS3080_PIXELS][ADNS3080_PIXELS], uint8_t pattern[5][5], double theta) {
+  // this is this simple only because the theta estimation is always between zero and pi/4, else we would
+  // need to reduce theta to the first quadrant as the formula only works for theta between 0 and pi/2
+  double theta_reduced = theta;
+  if (theta < 0) {
+    theta_reduced += M_PI_2;
+  }
+  uint8_t active_dim = sqrt(2) * ADNS3080_PIXELS / (2 * cos(M_PI_4 - theta_reduced));
+  // unfinished...
 }
 
 void rotate(uint8_t img[ADNS3080_PIXELS][ADNS3080_PIXELS], uint8_t result[ADNS3080_PIXELS][ADNS3080_PIXELS], double theta) {
@@ -138,26 +150,15 @@ void rotate(uint8_t img[ADNS3080_PIXELS][ADNS3080_PIXELS], uint8_t result[ADNS30
 
 
       // Calculate new pixel
-      if (!u_img_integer && !v_img_integer) {
-        // None of the coordinates are integers -> Weighted average between both axis
-        result[u][v] = (ceil(u_img_d) - u_img_d)     * (ceil(v_img_d) - v_img_d)     * img_window[0][0]
-                     + (u_img_d + 1 - ceil(u_img_d)) * (ceil(v_img_d) - v_img_d)     * img_window[1][0]
-                     + (ceil(u_img_d) - u_img_d)     * (v_img_d + 1 - ceil(v_img_d)) * img_window[0][1]
-                     + (u_img_d + 1 - ceil(u_img_d)) * (v_img_d + 1 - ceil(v_img_d)) * img_window[1][1];
-
-      } else if (u_img_integer && !v_img_integer) {
-        // Only u_img is an integer             -> Weighted average on v axis
-        result[u][v] = (ceil(v_img_d) - v_img_d)     * img_window[0][0]
-                     + (v_img_d + 1 - ceil(v_img_d)) * img_window[0][1];
-
-      } else if (!u_img_integer && v_img_integer) {
-        // Only v_img is an integer             -> Weighted average on u axis
-        result[u][v] = (ceil(u_img_d) - u_img_d)     * img_window[0][0]
-                     + (u_img_d + 1 - ceil(u_img_d)) * img_window[1][0];
-
+      if (!u_img_integer || !v_img_integer) {
+        // Any of the coordinates are non-integers -> Weighted average between both axis
+        result[u][v] = (u_img + 1 - u_img_d) * (v_img + 1 - v_img_d) * img_window[0][0]
+                     + (u_img_d - u_img)     * (v_img + 1 - v_img_d) * img_window[1][0]
+                     + (u_img + 1 - u_img_d) * (v_img_d - v_img)     * img_window[0][1]
+                     + (u_img_d - u_img)     * (v_img_d - v_img)     * img_window[1][1];
       } else {
-        // Both coordinates are integers        -> Direct mapping
-        result[u][v] = img[int(u_img)][int(v_img)];
+        // Both coordinates are integers           -> Direct mapping
+        result[u][v] = img[u_img][v_img];
       }
     }
   }
